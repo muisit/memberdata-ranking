@@ -50,6 +50,18 @@ function updateMatches()
     }
 }
 
+const visibleUpload:Ref<boolean> = ref(false);
+function onCloseUpload()
+{
+    visibleUpload.value = false;
+    updateMatches();
+}
+function addNew2()
+{
+    visibleUpload.value = true;
+}
+
+
 const matchValue:Ref<Match> = ref({id:0, entered_at: '', results: [{id:0, player_id: 0}, {id:0, player_id: 0}], matchtype: ''});
 const visibleDialog:Ref<boolean> = ref(false);
 
@@ -162,10 +174,11 @@ const authenticated = computed(() => {
 });
 
 import MatchDialog from './MatchDialog.vue';
+import UploadDialog from './UploadDialog.vue';
 import GroupSelector from './GroupSelector.vue';
 import RankingSelector from './RankingSelector.vue';
 import { ElIcon, ElButton } from 'element-plus';
-import { Edit, Plus, ArrowLeftBold, ArrowRightBold } from '@element-plus/icons-vue';
+import { Edit, Plus, ArrowLeftBold, ArrowRightBold, Upload } from '@element-plus/icons-vue';
 </script>
 <template>
     <div>
@@ -177,6 +190,10 @@ import { Edit, Plus, ArrowLeftBold, ArrowRightBold } from '@element-plus/icons-v
                 <ElButton @click="addNew" type="primary" v-if="authenticated">
                     <ElIcon size="large"><Plus/></ElIcon>
                     &nbsp;{{ lang.ADD }}
+                </ElButton>
+                <ElButton @click="addNew2" type="primary" v-if="authenticated">
+                    <ElIcon size="large"><Upload/></ElIcon>
+                    &nbsp;{{ lang.UPLOAD }}
                 </ElButton>
             </div>
         </div>
@@ -223,5 +240,6 @@ import { Edit, Plus, ArrowLeftBold, ArrowRightBold } from '@element-plus/icons-v
             </table>
         </div>
         <MatchDialog :matchdata="matchValue" :visible="visibleDialog" @on-close="onClose" @on-save="onSave" @on-update="onUpdate"/>
+        <UploadDialog :visible="visibleUpload" @on-close="onCloseUpload"/>
     </div>
 </template>
