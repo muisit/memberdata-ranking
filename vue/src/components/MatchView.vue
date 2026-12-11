@@ -61,6 +61,17 @@ function addNew2()
     visibleUpload.value = true;
 }
 
+const visiblePoule:Ref<boolean> = ref(false);
+function openPoule()
+{
+    visiblePoule.value = true;
+}
+function onClosePoule()
+{
+    visiblePoule.value = false;
+    updateMatches();
+}
+
 
 const matchValue:Ref<Match> = ref({id:0, entered_at: '', results: [{id:0, player_id: 0}, {id:0, player_id: 0}], matchtype: ''});
 const visibleDialog:Ref<boolean> = ref(false);
@@ -175,10 +186,11 @@ const authenticated = computed(() => {
 
 import MatchDialog from './MatchDialog.vue';
 import UploadDialog from './UploadDialog.vue';
+import PouleSheetDialog from './PouleSheetDialog.vue';
 import GroupSelector from './GroupSelector.vue';
 import RankingSelector from './RankingSelector.vue';
 import { ElIcon, ElButton } from 'element-plus';
-import { Edit, Plus, ArrowLeftBold, ArrowRightBold, Upload } from '@element-plus/icons-vue';
+import { Edit, Plus, ArrowLeftBold, ArrowRightBold, Upload, Grid } from '@element-plus/icons-vue';
 </script>
 <template>
     <div>
@@ -194,6 +206,10 @@ import { Edit, Plus, ArrowLeftBold, ArrowRightBold, Upload } from '@element-plus
                 <ElButton @click="addNew2" type="primary" v-if="authenticated">
                     <ElIcon size="large"><Upload/></ElIcon>
                     &nbsp;{{ lang.UPLOAD }}
+                </ElButton>
+                <ElButton @click="openPoule" type="primary" v-if="authenticated">
+                    <ElIcon size="large"><Grid/></ElIcon>
+                    &nbsp;{{ lang.POULESHEET }}
                 </ElButton>
             </div>
         </div>
@@ -241,5 +257,6 @@ import { Edit, Plus, ArrowLeftBold, ArrowRightBold, Upload } from '@element-plus
         </div>
         <MatchDialog :matchdata="matchValue" :visible="visibleDialog" @on-close="onClose" @on-save="onSave" @on-update="onUpdate"/>
         <UploadDialog :visible="visibleUpload" @on-close="onCloseUpload"/>
+        <PouleSheetDialog :visible="visiblePoule" @on-close="onClosePoule" @on-save="onSave"/>
     </div>
 </template>
