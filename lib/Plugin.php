@@ -32,6 +32,7 @@ use MemberData\Models\Member;
 use MemberDataRanking\Models\MemberMatch;
 use MemberDataRanking\Models\Result;
 use MemberDataRanking\Controllers\Base;
+use MemberData\Controllers\Base as MemberDataBase;
 
 class Plugin
 {
@@ -52,6 +53,10 @@ class Plugin
             }
             MatchAssessor::clearRankOfNonParticipants($matchModel->matchtype);
         }, 500, 1);
+
+        add_filter(Display::PACKAGENAME . '_pre_merge_members', [self::class, 'preMergeMembers'], 500, 1);
+
+        add_filter(Display::PACKAGENAME . '_merge_members', [self::class, 'mergeMembers'], 500, 1);
 
         add_filter('memberdata_save_configuration', function ($configuration) {
             // if there are 'originalName' entries that differ from the 'name' value and have a rank type,
@@ -83,6 +88,114 @@ class Plugin
             }
             return $configuration;
         }, 500, 1);
+    }
+
+    public static function preMergeMembers($settings)
+    {
+        return self::clearMergedRankValues(is_array($settings) ? $settings : []);
+    }
+
+    public static function mergeMembers($settings)
+    {
+        return self::reassessMergedRankValues(is_array($settings) ? $settings : []);
+    }
+
+    /**
+     * When merging two members: if both rows have a value for the same
+     * rank attribute, the values cannot be merged; empty both so the
+     * merge form shows no value for those attributes.
+     */
+    private static function rankAttributeNames($sheetId)
+    {
+        $retval = [];
+        foreach (MemberDataBase::getConfig(intval($sheetId)) as $attribute) {
+            if (($attribute['type'] ?? '') == 'rank') {
+                $retval[] = $attribute['name'];
+            }
+        }
+        return $retval;
+    }
+
+    private static function clearMergedRankValues(array $settings): array
+    {
+        $rankNames = self::rankAttributeNames($settings['sheet'] ?? 0);
+        if (empty($rankNames) || !isset($settings['rows']) || sizeof($settings['rows']) != 2) {
+            return $settings;
+        }
+        $rows = $settings['rows'];
+        foreach ($rankNames as $name) {
+            $value1 = '' . ($rows[0][$name] ?? '');
+            $value2 = '' . ($rows[1][$name] ?? '');
+            if ($value1 !== '' && $value2 !== '') {
+                $rows[0][$name] = '';
+                $rows[1][$name] = '';
+            }
+        }
+        $settings['rows'] = $rows;
+        return $settings;
+    }
+
+    private static function reassessMergedRankValues(array $settings): array
+    {
+        $rankNames = self::rankAttributeNames($settings['sheet'] ?? 0);
+        if (empty($rankNames) || !isset($settings['rows']) || !isset($settings['result'])) {
+            return $settings;
+        }
+        $rows = $settings['rows'];
+        $keepId = intval($settings['result']['ID'] ?? 0);
+        if ($keepId <= 0) {
+            return $settings;
+        }
+        $dropId = (intval($rows[0]['ID'] ?? 0) === $keepId)
+            ? intval($rows[1]['ID'] ?? 0)
+            : intval($rows[0]['ID'] ?? 0);
+        if ($dropId <= 0 || $dropId === $keepId) {
+            return $settings;
+        }
+
+        $resultModel = new Result();
+        foreach ($rankNames as $name) {
+            $value1 = '' . ($rows[0][$name] ?? '');
+            $value2 = '' . ($rows[1][$name] ?? '');
+            if ($value1 === '' || $value2 === '') {
+                continue;
+            }
+            // both rows have a result history for this ranking type:
+            // move the results of the deleted member to the surviving
+            // member and invalidate them so they can be recalculated
+            // manually at a later point
+            $reassignments = $resultModel->select(['id', 'match_id'])
+                ->withMatch()
+                ->where('player_id', $dropId)
+                ->where('mm.matchtype', $name)
+                ->get();
+            foreach ($reassignments as $row) {
+                $matchModel = new MemberMatch($row['match_id'] ?? 0);
+                $matchModel->load();
+                if ($matchModel->isNew()) {
+                    continue;
+                }
+                $result = new Result($row['id'] ?? 0);
+                $result->load();
+                if ($result->isNew() || intval($result->player_id) !== $dropId) {
+                    continue;
+                }
+                // point the result at the surviving member and mark it
+                // dirty directly so it is picked up on manual recalculation
+                $result->query()
+                    ->set('player_id', $keepId)
+                    ->set('is_dirty', 'Y')
+                    ->where('id', $result->getKey())
+                    ->update();
+                // invalidate via the available procedure: mark all later
+                // results of this ranking type dirty and propagate to the
+                // other matches the member participates in
+                $result->player_id = $keepId;
+                $result->makeLaterDirty($matchModel);
+                $result->makeMatchesDirty();
+            }
+        }
+        return $settings;
     }
 
     private static function updateMemberRanking(object $result, array $config, string $type)
