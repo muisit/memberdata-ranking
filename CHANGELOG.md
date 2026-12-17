@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2026-12-17
+
+### MD-9: Merge ranking rows
+- When merging two members on a sheet with rank-type cells, mergeable rank values are cleared in the merge form (always, even when equal).
+- After the merge the retained member keeps its rank value (copied from the other row when only that row has an entry); results of the merged-away member are reassigned to the retained ID and only matches after the reassigned match are marked dirty, for manual recalculation.
+
+
 ## 1.2.0 - 2026-12-15
 
 ### MD-4: Fix deployment
