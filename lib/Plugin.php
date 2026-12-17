@@ -153,17 +153,28 @@ class Plugin
             return $settings;
         }
 
+        $resultRow = $settings['result'];
         $resultModel = new Result();
         foreach ($rankNames as $name) {
             $value1 = '' . ($rows[0][$name] ?? '');
             $value2 = '' . ($rows[1][$name] ?? '');
+            $retainedIsRow0 = intval($rows[0]['ID'] ?? 0) === $keepId;
+            $retainedValue = $retainedIsRow0 ? $value1 : $value2;
+            $otherValue = $retainedIsRow0 ? $value2 : $value1;
+
+            // retain the rank value of the surviving member unless only
+            // the non-retained row has an entry: copy that value instead
+            if ($retainedValue === '' && $otherValue !== '') {
+                $resultRow[$name] = $otherValue;
+            }
+
             if ($value1 === '' || $value2 === '') {
                 continue;
             }
             // both rows have a result history for this ranking type:
             // move the results of the deleted member to the surviving
-            // member and invalidate them so they can be recalculated
-            // manually at a later point
+            // member and invalidate the later results so they can be
+            // recalculated manually at a later point
             $reassignments = $resultModel->select(['id', 'match_id'])
                 ->withMatch()
                 ->where('player_id', $dropId)
@@ -180,21 +191,20 @@ class Plugin
                 if ($result->isNew() || intval($result->player_id) !== $dropId) {
                     continue;
                 }
-                // point the result at the surviving member and mark it
-                // dirty directly so it is picked up on manual recalculation
+                // point the result at the surviving member
                 $result->query()
                     ->set('player_id', $keepId)
-                    ->set('is_dirty', 'Y')
                     ->where('id', $result->getKey())
                     ->update();
-                // invalidate via the available procedure: mark all later
-                // results of this ranking type dirty and propagate to the
+                // invalidate via the available procedure: mark only the
+                // results after this match dirty and propagate to the
                 // other matches the member participates in
                 $result->player_id = $keepId;
                 $result->makeLaterDirty($matchModel);
                 $result->makeMatchesDirty();
             }
         }
+        $settings['result'] = $resultRow;
         return $settings;
     }
 
