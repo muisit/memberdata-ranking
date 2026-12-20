@@ -13,7 +13,6 @@
  * Plugin URI:          https://github.com/muisit/memberdata-ranking
  * Description:         Simple ranking of players in a configurable elo calculation
  * Update URI:          https://github.com/muisit/memberdata-ranking
- * Release Asset:       memberdata-ranking-*.zip
  * Version:             1.1.9
  * Requires at least:   6.1
  * Requires PHP:        7.2
