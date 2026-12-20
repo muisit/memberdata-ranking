@@ -14,7 +14,7 @@
  * Description:         Simple ranking of players in a configurable elo calculation
  * Update URI:          https://github.com/muisit/memberdata-ranking
  * Release Asset:       memberdata-ranking-*.zip
- * Version:             1.3.0
+ * Version:             1.3.1
  * Requires at least:   6.1
  * Requires PHP:        7.2
  * Author:              Michiel Uitdehaag
